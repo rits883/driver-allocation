@@ -4,7 +4,7 @@ package com.loginext.challenge.driverAllocation.config;
 
 import org.apache.kafka.clients.admin.NewTopic;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import org.springframework.context.annotation.Configuration;
@@ -16,17 +16,25 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @Configuration
 @EnableScheduling
-@ConfigurationProperties(prefix = "allocation.kafka")
+@ConditionalOnProperty(
+        prefix = "allocation.kafka",
+        name = "enabled",
+        havingValue = "true"
+)
 public class AllocationKafkaConfig {
 
     public static final String ALLOCATION_TOPIC = "driver-allocation-events";
+
+    private int partitions = 3;
+
+    private int replicationFactor = 1;
 
     @Bean
     public NewTopic allocationEventsTopic() {
         return TopicBuilder
                 .name(ALLOCATION_TOPIC)
-                .partitions(3)
-                .replicas(1)
+                .partitions(partitions)
+                .replicas(replicationFactor)
                 .build();
     }
 
