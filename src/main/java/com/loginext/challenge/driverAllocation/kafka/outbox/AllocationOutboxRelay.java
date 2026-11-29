@@ -20,7 +20,7 @@ import java.util.concurrent.TimeoutException;
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(
-        prefix = "allocation.outbox",
+        prefix = "allocation.kafka",
         name = "enabled",
         havingValue ="true"
 )
@@ -31,7 +31,7 @@ public class AllocationOutboxRelay {
     private final KafkaTemplate<String, String> kafkaTemplate;
 
     @Scheduled(
-            fixedDelayString = "${allocation.outbox.poll-ms:1000}"
+            fixedDelayString = "${allocation.kafka.poll-ms:1000}"
     )
     @Transactional
     public  void publishPendingEvents(){

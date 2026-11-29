@@ -13,6 +13,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Objects;
+
 @RequiredArgsConstructor
 @Service
 public class PersistentAllocationService {
@@ -114,8 +116,7 @@ public class PersistentAllocationService {
             OrderEntity order,
             CreateOrderRequest request) {
 
-        if (order.getOrderTime() != request.orderTime()
-                || order.getTravelTime() != request.travelTime()) {
+        if (!Objects.equals(order.getOrderTime(),request.orderTime())) {
             throw new DuplicateOrderConflictException(
                     "Order reference already exists with different details"
             );

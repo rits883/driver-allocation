@@ -7,12 +7,18 @@ import com.loginext.challenge.driverAllocation.service.AllocationAuditService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(
+        prefix = "allocation.kafka",
+        name = "enabled",
+        havingValue = "true"
+)
 public class AllocationAuditConsumer {
 
     private final AllocationEventCodec codec;
