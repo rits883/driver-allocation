@@ -116,7 +116,14 @@ public class PersistentAllocationService {
             OrderEntity order,
             CreateOrderRequest request) {
 
-        if (!Objects.equals(order.getOrderTime(),request.orderTime())) {
+        if (!Objects.equals(
+                order.getOrderTime(),
+                request.orderTime()
+        )
+                || !Objects.equals(
+                order.getTravelTime(),
+                request.travelTime()
+        ))  {
             throw new DuplicateOrderConflictException(
                     "Order reference already exists with different details"
             );
