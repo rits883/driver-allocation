@@ -5,6 +5,8 @@ import com.loginext.challenge.driverAllocation.domain.entity.*;
 import com.loginext.challenge.driverAllocation.dto.*;
 import com.loginext.challenge.driverAllocation.exception.DuplicateOrderConflictException;
 import com.loginext.challenge.driverAllocation.exception.InvalidOrderSequenceException;
+import com.loginext.challenge.driverAllocation.kafka.events.AllocationOutcomeEvent;
+import com.loginext.challenge.driverAllocation.kafka.outbox.AllocationOutboxWriter;
 import com.loginext.challenge.driverAllocation.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -19,6 +21,7 @@ public class PersistentAllocationService {
     private final DriverRepository driverRepository;
     private final OrderRepository orderRepository;
     private final DriverAllocationRepository allocationRepository;
+    private final AllocationOutboxWriter outboxWriter;
 
     @Transactional
     public OrderAllocationResponse allocate(CreateOrderRequest request) {
@@ -64,6 +67,9 @@ public class PersistentAllocationService {
 
             coordination.updateLastOrderTime(request.orderTime());
 
+            outboxWriter.record(AllocationOutcomeEvent.create(order.getOrderReference(),
+                    request.orderTime(), request.travelTime(), null, null));
+
             return new OrderAllocationResponse(
                     order.getOrderReference(),
                     "REJECTED",
@@ -91,6 +97,9 @@ public class PersistentAllocationService {
         allocationRepository.save(allocation);
 
         coordination.updateLastOrderTime(request.orderTime());
+
+        outboxWriter.record(AllocationOutcomeEvent.create(order.getOrderReference(),
+                request.orderTime(), request.travelTime(), driver.getId(), availableAt));
 
         // 6. All database changes commit together.
         return new OrderAllocationResponse(
