@@ -24,7 +24,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class AllocationKafkaConfig {
 
     public static final String ALLOCATION_TOPIC = "driver-allocation-events";
-
+    public static final String ALLOCATION_AUDIT_DLT =
+            "driver-allocation-events.audit.DLT";
     private int partitions = 3;
 
     private int replicationFactor = 1;
@@ -33,6 +34,16 @@ public class AllocationKafkaConfig {
     public NewTopic allocationEventsTopic() {
         return TopicBuilder
                 .name(ALLOCATION_TOPIC)
+                .partitions(partitions)
+                .replicas(replicationFactor)
+                .build();
+    }
+
+    @Bean
+    public NewTopic allocationAuditDltTopic() {
+
+        return TopicBuilder
+                .name(ALLOCATION_AUDIT_DLT)
                 .partitions(partitions)
                 .replicas(replicationFactor)
                 .build();

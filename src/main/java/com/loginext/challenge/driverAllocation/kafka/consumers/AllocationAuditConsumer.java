@@ -26,7 +26,8 @@ public class AllocationAuditConsumer {
 
     @KafkaListener(
             topics = AllocationKafkaConfig.ALLOCATION_TOPIC,
-            groupId = AllocationAuditService.CONSUMER_NAME
+            groupId = AllocationAuditService.CONSUMER_NAME,
+            containerFactory = "allocationAuditKafkaListenerContainerFactory"
     )
     public void  consume (ConsumerRecord<String, String> record){
 

@@ -59,7 +59,7 @@ server:
 
 allocation:
   kafka:
-    enabled: ${ALLOCATION_KAFKA_ENABLED:false}
+    enabled: ${ALLOCATION_KAFKA_ENABLED:true}
     partitions: ${ALLOCATION_KAFKA_PARTITIONS:3}
     replication-factor: ${ALLOCATION_KAFKA_REPLICATION_FACTOR:1}
     poll-ms: 1000
