@@ -1,6 +1,7 @@
 package com.loginext.challenge.driverAllocation.config;
 
 import com.loginext.challenge.driverAllocation.exception.InvalidAllocationEventException;
+import com.loginext.challenge.driverAllocation.kafka.config.AllocationKafkaConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.common.TopicPartition;
 import org.springframework.beans.factory.annotation.Qualifier;

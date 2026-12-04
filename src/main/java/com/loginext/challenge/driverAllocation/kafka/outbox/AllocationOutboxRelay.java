@@ -1,6 +1,6 @@
 package com.loginext.challenge.driverAllocation.kafka.outbox;
 
-import com.loginext.challenge.driverAllocation.config.AllocationKafkaConfig;
+import com.loginext.challenge.driverAllocation.kafka.config.AllocationKafkaConfig;
 import com.loginext.challenge.driverAllocation.domain.entity.AllocationOutboxEntity;
 import com.loginext.challenge.driverAllocation.repository.AllocationOutboxRepository;
 import lombok.RequiredArgsConstructor;

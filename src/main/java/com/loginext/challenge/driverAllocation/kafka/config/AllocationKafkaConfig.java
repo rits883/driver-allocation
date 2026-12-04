@@ -1,4 +1,4 @@
-package com.loginext.challenge.driverAllocation.config;
+package com.loginext.challenge.driverAllocation.kafka.config;
 
 
 
@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 
 import org.springframework.context.annotation.Configuration;
 
+import org.springframework.kafka.annotation.EnableKafkaRetryTopic;
 import org.springframework.kafka.config.TopicBuilder;
 
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -16,6 +17,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @Configuration
 @EnableScheduling
+@EnableKafkaRetryTopic
 @ConditionalOnProperty(
         prefix = "allocation.kafka",
         name = "enabled",

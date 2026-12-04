@@ -1,6 +1,6 @@
 package com.loginext.challenge.driverAllocation.kafka.consumers;
 
-import com.loginext.challenge.driverAllocation.config.AllocationKafkaConfig;
+import com.loginext.challenge.driverAllocation.kafka.config.AllocationKafkaConfig;
 import com.loginext.challenge.driverAllocation.kafka.events.AllocationEventCodec;
 import com.loginext.challenge.driverAllocation.kafka.events.AllocationOutcomeEvent;
 import com.loginext.challenge.driverAllocation.service.AllocationAuditService;
