@@ -5,11 +5,15 @@ import com.loginext.challenge.driverAllocation.domain.entity.*;
 import com.loginext.challenge.driverAllocation.dto.*;
 import com.loginext.challenge.driverAllocation.exception.DuplicateOrderConflictException;
 import com.loginext.challenge.driverAllocation.exception.InvalidOrderSequenceException;
+import com.loginext.challenge.driverAllocation.kafka.events.AllocationOutcomeEvent;
+import com.loginext.challenge.driverAllocation.kafka.outbox.AllocationOutboxWriter;
 import com.loginext.challenge.driverAllocation.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Objects;
 
 @RequiredArgsConstructor
 @Service
@@ -19,6 +23,7 @@ public class PersistentAllocationService {
     private final DriverRepository driverRepository;
     private final OrderRepository orderRepository;
     private final DriverAllocationRepository allocationRepository;
+    private final AllocationOutboxWriter outboxWriter;
 
     @Transactional
     public OrderAllocationResponse allocate(CreateOrderRequest request) {
@@ -64,6 +69,9 @@ public class PersistentAllocationService {
 
             coordination.updateLastOrderTime(request.orderTime());
 
+            outboxWriter.record(AllocationOutcomeEvent.create(order.getOrderReference(),
+                    request.orderTime(), request.travelTime(), null, null));
+
             return new OrderAllocationResponse(
                     order.getOrderReference(),
                     "REJECTED",
@@ -92,6 +100,9 @@ public class PersistentAllocationService {
 
         coordination.updateLastOrderTime(request.orderTime());
 
+        outboxWriter.record(AllocationOutcomeEvent.create(order.getOrderReference(),
+                request.orderTime(), request.travelTime(), driver.getId(), availableAt));
+
         // 6. All database changes commit together.
         return new OrderAllocationResponse(
                 order.getOrderReference(),
@@ -105,8 +116,14 @@ public class PersistentAllocationService {
             OrderEntity order,
             CreateOrderRequest request) {
 
-        if (order.getOrderTime() != request.orderTime()
-                || order.getTravelTime() != request.travelTime()) {
+        if (!Objects.equals(
+                order.getOrderTime(),
+                request.orderTime()
+        )
+                || !Objects.equals(
+                order.getTravelTime(),
+                request.travelTime()
+        ))  {
             throw new DuplicateOrderConflictException(
                     "Order reference already exists with different details"
             );
