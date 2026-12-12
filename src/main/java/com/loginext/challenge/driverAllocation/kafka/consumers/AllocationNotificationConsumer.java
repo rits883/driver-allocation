@@ -44,7 +44,7 @@ public class AllocationNotificationConsumer {
 
         Optional<UUID> recoveryId = extractRecoveryId(record);
 
-        notificationService.process(event);
+        notificationService.process(event, record.value());
 
         recoveryId.ifPresent(id -> recoveryCompletionService.markRecovered(id, event.eventId()));
     }

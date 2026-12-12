@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -13,28 +15,35 @@ import java.util.UUID;
 public interface AllocationNotificationOutboxRepository extends JpaRepository<AllocationNotificationOutboxEntity, UUID> {
 
     @Modifying
+    @Transactional(propagation = Propagation.MANDATORY)
     @Query(value = """
-            INSERT INTO allocation_notification_outbox (
-                notification_id,
-                event_id,
-                order_reference,
-                channel,
-                idempotency_key,
-                payload
-            )
-            VALUES (
-                :notificationId,
-                :eventId,
-                :orderReference,
-                :channel,
-                :idempotencyKey,
-                :payload
-            )
-            ON CONFLICT (event_id, channel)
-            DO NOTHING
-            """, nativeQuery = true)
-    int insertIfAbsent(@Param("notificationId") UUID notificationId, @Param("eventId") UUID eventId, @Param("orderReference") String orderReference, @Param("channel") String channel, @Param("idempotencyKey") String idempotencyKey, @Param("payload") String payload);
-
+        INSERT INTO allocation_notification_outbox (
+            notification_id,
+            event_id,
+            order_reference,
+            channel,
+            idempotency_key,
+            payload
+        )
+        VALUES (
+            :notificationId,
+            :eventId,
+            :orderReference,
+            :channel,
+            :idempotencyKey,
+            :payload
+        )
+        ON CONFLICT (event_id, channel)
+        DO NOTHING
+        """, nativeQuery = true)
+    int insertIfAbsent(
+            @Param("notificationId") UUID notificationId,
+            @Param("eventId") UUID eventId,
+            @Param("orderReference") String orderReference,
+            @Param("channel") String channel,
+            @Param("idempotencyKey") String idempotencyKey,
+            @Param("payload") String payload
+    );
 
     @Query(value = """
             SELECT *
