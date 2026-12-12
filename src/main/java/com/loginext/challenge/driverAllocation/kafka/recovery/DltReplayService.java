@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
@@ -28,11 +29,7 @@ public class DltReplayService {
     private final AllocationEventCodec codec;
 
 
-    private final KafkaTemplate<String, String> kafkaTemplate;
-
-
-    private final Set<String> replayRequests = ConcurrentHashMap.newKeySet();
-
+    private final DltRecoveryWriter recoveryWriter;
 
     public Map<String, Object> replay(int partition, long offset) {
 
@@ -48,33 +45,38 @@ public class DltReplayService {
 
         var event = codec.decode(key, payload);
 
-        String replayKey = DLT_TOPIC + ":" + partition + ":" + offset;
+        DltRecoveryCommand command =
+                new DltRecoveryCommand(
+                        UUID.randomUUID(),
+                        event.eventId(),
+                        record.topic(),
+                        record.partition(),
+                        record.offset(),
+                        event.orderReference(),
+                        payload,
+                        "local-operator"
+                );
 
-        if (!replayRequests.add(replayKey)) {
+        UUID recoveryId =
+                recoveryWriter.enqueue(command);
 
-            throw new IllegalStateException("Replay already requested: " + replayKey);
-        }
+        log.info(
+                "Recovery requested: recoveryId={}, " +
+                        "eventId={}, partition={}, offset={}",
+                recoveryId,
+                event.eventId(),
+                partition,
+                offset
+        );
 
-        try {
+        return Map.of(
+                "recoveryId", recoveryId,
+                "eventId", event.eventId(),
+                "status", "PENDING",
+                "partition", partition,
+                "offset", offset
+        );
 
-            var result = kafkaTemplate.send(AllocationKafkaConfig.ALLOCATION_TOPIC, key, payload).get(15, TimeUnit.SECONDS);
-
-            var metadata = result.getRecordMetadata();
-
-            log.info("DLT replay published: eventId={}, topic={}, " + "partition={}, offset={}", event.eventId(), metadata.topic(), metadata.partition(), metadata.offset());
-
-            return Map.of("eventId", event.eventId(), "status", "PUBLISHED", "partition", metadata.partition(), "offset", metadata.offset());
-
-        } catch (InterruptedException ex) {
-
-            Thread.currentThread().interrupt();
-
-            throw new IllegalStateException("Replay interrupted; verify publication", ex);
-
-        } catch (Exception ex) {
-
-            throw new IllegalStateException("Replay outcome uncertain; verify publication", ex);
-        }
     }
 
 

@@ -63,4 +63,5 @@ allocation:
     partitions: ${ALLOCATION_KAFKA_PARTITIONS:3}
     replication-factor: ${ALLOCATION_KAFKA_REPLICATION_FACTOR:1}
     poll-ms: 1000
+    recovery-poll-ms: 1000
 

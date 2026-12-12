@@ -69,6 +69,12 @@ public class AllocationDltRecoveryEntity {
     @Column(name = "last_error", columnDefinition = "TEXT")
     private String lastError;
 
+    @Column(
+            name = "next_retry_at",
+            nullable = false
+    )
+    private Instant nextRetryAt;
+
 
 
     public void markPublished() {
@@ -88,6 +94,31 @@ public class AllocationDltRecoveryEntity {
         this.publicationAttempts++;
     }
 
+    public void recordPublicationFailure(
+            String error,
+            Instant retryAt) {
+
+        if (status != DltRecoveryStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Recovery is not pending"
+            );
+        }
+
+        this.lastError = error;
+        this.nextRetryAt = retryAt;
+    }
+
+    public void markFailed(String error) {
+
+        if (status != DltRecoveryStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Recovery is not pending"
+            );
+        }
+
+        this.status = DltRecoveryStatus.FAILED;
+        this.lastError = error;
+    }
 
 
 
