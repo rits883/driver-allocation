@@ -64,4 +64,7 @@ allocation:
     replication-factor: ${ALLOCATION_KAFKA_REPLICATION_FACTOR:1}
     poll-ms: 1000
     recovery-poll-ms: 1000
+    recovery-max-attempts: 5
+    recovery-initial-backoff-ms: 5000
+    recovery-max-backoff-ms: 60000
 
