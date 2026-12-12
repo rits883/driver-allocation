@@ -20,9 +20,7 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class DltReplayService {
 
-
-    private static final String DLT_TOPIC = "driver-allocation-events.notification.DLT";
-
+    private static final String DLT_TOPIC = AllocationKafkaConfig.ALLOCATION_NOTIFICATION_DLT;
     private final DltRecordReader reader;
 
 
@@ -45,37 +43,13 @@ public class DltReplayService {
 
         var event = codec.decode(key, payload);
 
-        DltRecoveryCommand command =
-                new DltRecoveryCommand(
-                        UUID.randomUUID(),
-                        event.eventId(),
-                        record.topic(),
-                        record.partition(),
-                        record.offset(),
-                        event.orderReference(),
-                        payload,
-                        "local-operator"
-                );
+        DltRecoveryCommand command = new DltRecoveryCommand(UUID.randomUUID(), event.eventId(), record.topic(), record.partition(), record.offset(), event.orderReference(), payload, "local-operator");
 
-        UUID recoveryId =
-                recoveryWriter.enqueue(command);
+        UUID recoveryId = recoveryWriter.enqueue(command);
 
-        log.info(
-                "Recovery requested: recoveryId={}, " +
-                        "eventId={}, partition={}, offset={}",
-                recoveryId,
-                event.eventId(),
-                partition,
-                offset
-        );
+        log.info("Recovery requested: recoveryId={}, " + "eventId={}, partition={}, offset={}", recoveryId, event.eventId(), partition, offset);
 
-        return Map.of(
-                "recoveryId", recoveryId,
-                "eventId", event.eventId(),
-                "status", "PENDING",
-                "partition", partition,
-                "offset", offset
-        );
+        return Map.of("recoveryId", recoveryId, "eventId", event.eventId(), "status", "PENDING", "partition", partition, "offset", offset);
 
     }
 
