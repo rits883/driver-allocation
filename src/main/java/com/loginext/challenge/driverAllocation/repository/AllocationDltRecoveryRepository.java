@@ -1,11 +1,14 @@
 package com.loginext.challenge.driverAllocation.repository;
 
 import com.loginext.challenge.driverAllocation.domain.entity.AllocationDltRecoveryEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -69,4 +72,25 @@ public interface AllocationDltRecoveryRepository extends JpaRepository<Allocatio
             @Param("batchSize") int batchSize
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT r
+        FROM AllocationDltRecoveryEntity r
+        WHERE r.recoveryId = :recoveryId
+        """)
+    Optional<AllocationDltRecoveryEntity> findByIdForUpdate(
+            @Param("recoveryId") UUID recoveryId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT r
+        FROM AllocationDltRecoveryEntity r
+        WHERE r.notificationId = :notificationId
+        ORDER BY r.recoveryId
+        """)
+    List<AllocationDltRecoveryEntity>
+    findByNotificationIdForUpdate(
+            @Param("notificationId") UUID notificationId
+    );
 }
