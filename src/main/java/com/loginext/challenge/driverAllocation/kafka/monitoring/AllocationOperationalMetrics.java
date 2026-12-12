@@ -1,20 +1,41 @@
 package com.loginext.challenge.driverAllocation.kafka.monitoring;
 
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-
-import lombok.RequiredArgsConstructor;
-
 import org.springframework.stereotype.Component;
 
 @Component
-@RequiredArgsConstructor
 public class AllocationOperationalMetrics {
 
     private final MeterRegistry meterRegistry;
 
+    private final Counter notificationDltCounter;
 
-    public void failedEventRegistered(
-            String consumerName) {
+    private final Counter notificationSubmittedCounter;
+
+    private final Counter manualRetryCounter;
+
+    public AllocationOperationalMetrics(
+            MeterRegistry meterRegistry) {
+
+        this.meterRegistry = meterRegistry;
+
+        this.notificationDltCounter = Counter.builder(
+                        "allocation.dlt.events.registered")
+                .tag("consumer", "allocation-notification")
+                .description("Total notification DLT events registered")
+                .register(meterRegistry);
+
+        this.notificationSubmittedCounter = Counter.builder(
+                        "allocation.notification.submitted")
+                .register(meterRegistry);
+
+        this.manualRetryCounter = Counter.builder(
+                        "allocation.notification.manual.retries")
+                .register(meterRegistry);
+    }
+
+    public void failedEventRegistered(String consumerName) {
 
         meterRegistry.counter(
                 "allocation.dlt.events.registered",
@@ -22,7 +43,6 @@ public class AllocationOperationalMetrics {
                 consumerName
         ).increment();
     }
-
 
     public void recoveryFailed(String stage) {
 
@@ -33,19 +53,11 @@ public class AllocationOperationalMetrics {
         ).increment();
     }
 
-
     public void notificationSubmitted() {
-
-        meterRegistry.counter(
-                "allocation.notification.submitted"
-        ).increment();
+        notificationSubmittedCounter.increment();
     }
 
-
     public void manualRetryRequested() {
-
-        meterRegistry.counter(
-                "allocation.notification.manual.retries"
-        ).increment();
+        manualRetryCounter.increment();
     }
 }
