@@ -77,11 +77,6 @@ public class DltRecoveryOutboxRelay {
 
             handlePublicationFailure(recovery, ex);
 
-            throw new IllegalStateException(
-                    "Recovery publication failed: "
-                            + recovery.getRecoveryId(),
-                    ex
-            );
         }
 
     }
