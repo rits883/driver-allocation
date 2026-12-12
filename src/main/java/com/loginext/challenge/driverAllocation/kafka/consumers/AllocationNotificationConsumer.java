@@ -2,6 +2,7 @@ package com.loginext.challenge.driverAllocation.kafka.consumers;
 
 import com.loginext.challenge.driverAllocation.exception.InvalidAllocationEventException;
 import com.loginext.challenge.driverAllocation.kafka.config.AllocationKafkaConfig;
+import com.loginext.challenge.driverAllocation.kafka.config.AllocationKafkaHeaders;
 import com.loginext.challenge.driverAllocation.kafka.events.AllocationEventCodec;
 import com.loginext.challenge.driverAllocation.kafka.events.AllocationOutcomeEvent;
 import com.loginext.challenge.driverAllocation.service.AllocationNotificationService;
@@ -13,6 +14,10 @@ import org.springframework.kafka.annotation.BackOff;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.annotation.RetryableTopic;
 import org.springframework.stereotype.Component;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -59,11 +64,34 @@ public class AllocationNotificationConsumer {
                 record.offset()
         );
 
+        var header = record.headers().lastHeader(
+                AllocationKafkaHeaders.RECOVERY_ID
+        );
+
         AllocationOutcomeEvent event =
                 codec.decode(record.key(), record.value());
 
         notificationService.process(event);
 
+    }
+
+    private Optional<UUID> extractRecoveryId(
+            ConsumerRecord<String, String> record) {
+
+        var header = record.headers().lastHeader(
+                AllocationKafkaHeaders.RECOVERY_ID
+        );
+
+        if (header == null) {
+            return Optional.empty();
+        }
+
+        String value = new String(
+                header.value(),
+                StandardCharsets.UTF_8
+        );
+
+        return Optional.of(UUID.fromString(value));
     }
 
 

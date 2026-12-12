@@ -2,10 +2,12 @@ package com.loginext.challenge.driverAllocation.kafka.recovery;
 
 import com.loginext.challenge.driverAllocation.domain.entity.AllocationDltRecoveryEntity;
 import com.loginext.challenge.driverAllocation.kafka.config.AllocationKafkaConfig;
+import com.loginext.challenge.driverAllocation.kafka.config.AllocationKafkaHeaders;
 import com.loginext.challenge.driverAllocation.repository.AllocationDltRecoveryRepository;
 import com.loginext.challenge.driverAllocation.utils.PublicationFailureType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -14,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.apache.kafka.common.KafkaException;
 import org.springframework.kafka.support.SendResult;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -56,7 +59,12 @@ public class DltRecoveryOutboxRelay {
 
         try {
 
-            result = kafkaTemplate.send(AllocationKafkaConfig.ALLOCATION_TOPIC, recovery.getOrderReference(), recovery.getPayload()).get(15, TimeUnit.SECONDS);
+            ProducerRecord<String, String> record = new ProducerRecord<>(AllocationKafkaConfig.ALLOCATION_TOPIC, recovery.getOrderReference(), recovery.getPayload());
+
+            record.headers().add(AllocationKafkaHeaders.RECOVERY_ID, recovery.getRecoveryId().toString().getBytes(StandardCharsets.UTF_8));
+
+            result = kafkaTemplate.send(record).get(15, TimeUnit.SECONDS);
+
 
         } catch (InterruptedException ex) {
 

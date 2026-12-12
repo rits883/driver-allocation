@@ -120,6 +120,25 @@ public class AllocationDltRecoveryEntity {
         this.lastError = error;
     }
 
+    public void markRecovered() {
+
+        if (status == DltRecoveryStatus.RECOVERED) {
+            return;
+        }
+
+        if (status != DltRecoveryStatus.PENDING
+                && status != DltRecoveryStatus.PUBLISHED
+                && status != DltRecoveryStatus.FAILED) {
+
+            throw new IllegalStateException(
+                    "Invalid recovery status: " + status
+            );
+        }
+
+        this.status = DltRecoveryStatus.RECOVERED;
+        this.recoveredAt = Instant.now();
+        this.lastError = null;
+    }
 
 
 
