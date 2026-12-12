@@ -52,6 +52,14 @@ public class NotificationRecoveryService {
                 == NotificationStatus.SUBMITTED) {
 
             recovery.markRecovered();
+
+        } else if (notification.getStatus()
+                == NotificationStatus.FAILED) {
+
+            recovery.markFailed(
+                    RecoveryFailureStage.NOTIFICATION_SUBMISSION,
+                    notification.getLastError()
+            );
         }
 
         log.info(

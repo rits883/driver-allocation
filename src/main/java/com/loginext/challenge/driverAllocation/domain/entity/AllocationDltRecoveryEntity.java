@@ -116,6 +116,20 @@ public class AllocationDltRecoveryEntity {
         this.nextRetryAt = retryAt;
     }
 
+    public void markFailed(String error) {
+
+        if (status != DltRecoveryStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Recovery is not pending"
+            );
+        }
+
+        markFailed(
+                RecoveryFailureStage.PUBLICATION,
+                error
+        );
+    }
+
     public void markFailed(
             RecoveryFailureStage failureStage,
             String error) {
@@ -125,7 +139,6 @@ public class AllocationDltRecoveryEntity {
         }
 
         if (failureStage == null) {
-
             throw new IllegalArgumentException(
                     "Failure stage is required"
             );
@@ -153,6 +166,7 @@ public class AllocationDltRecoveryEntity {
 
         this.status = DltRecoveryStatus.RECOVERED;
         this.recoveredAt = Instant.now();
+        this.failureStage = null;
         this.lastError = null;
     }
 
