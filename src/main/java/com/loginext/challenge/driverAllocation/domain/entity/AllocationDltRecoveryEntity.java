@@ -1,6 +1,7 @@
 package com.loginext.challenge.driverAllocation.domain.entity;
 
 import com.loginext.challenge.driverAllocation.utils.DltRecoveryStatus;
+import com.loginext.challenge.driverAllocation.utils.RecoveryFailureStage;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -75,6 +76,13 @@ public class AllocationDltRecoveryEntity {
     )
     private Instant nextRetryAt;
 
+    @Column(name = "notification_id")
+    private UUID notificationId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "failure_stage", length = 40)
+    private RecoveryFailureStage failureStage;
+
 
 
     public void markPublished() {
@@ -116,11 +124,72 @@ public class AllocationDltRecoveryEntity {
             );
         }
 
+        markFailed(
+                RecoveryFailureStage.PUBLICATION,
+                error
+        );
+    }
+
+    public void markFailed(
+            RecoveryFailureStage failureStage,
+            String error) {
+
+        if (status == DltRecoveryStatus.RECOVERED) {
+            return;
+        }
+
+        if (failureStage == null) {
+            throw new IllegalArgumentException(
+                    "Failure stage is required"
+            );
+        }
+
         this.status = DltRecoveryStatus.FAILED;
+        this.failureStage = failureStage;
         this.lastError = error;
     }
 
+    public void markRecovered() {
 
+        if (status == DltRecoveryStatus.RECOVERED) {
+            return;
+        }
+
+        if (status != DltRecoveryStatus.PENDING
+                && status != DltRecoveryStatus.PUBLISHED
+                && status != DltRecoveryStatus.FAILED) {
+
+            throw new IllegalStateException(
+                    "Invalid recovery status: " + status
+            );
+        }
+
+        this.status = DltRecoveryStatus.RECOVERED;
+        this.recoveredAt = Instant.now();
+        this.failureStage = null;
+        this.lastError = null;
+    }
+
+
+    public void associateNotification(UUID notificationId) {
+
+        if (notificationId == null) {
+
+            throw new IllegalArgumentException(
+                    "Notification ID cannot be null"
+            );
+        }
+
+        if (this.notificationId != null
+                && !this.notificationId.equals(notificationId)) {
+
+            throw new IllegalStateException(
+                    "Recovery already associated with another notification"
+            );
+        }
+
+        this.notificationId = notificationId;
+    }
 
 
 }
