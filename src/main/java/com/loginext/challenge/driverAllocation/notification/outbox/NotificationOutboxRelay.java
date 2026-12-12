@@ -100,5 +100,7 @@ public class NotificationOutboxRelay {
 
         notification.scheduleRetry(failureType, error, nextRetryAt);
 
+        log.warn("Notification retry scheduled: " + "notificationId={}, cycleAttempts={}, " + "totalAttempts={}, nextRetryAt={}, failureType={}", notification.getNotificationId(), attempts, notification.getDeliveryAttempts(), nextRetryAt, failureType);
+
     }
 }
