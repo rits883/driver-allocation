@@ -102,6 +102,7 @@ public class DltRecoveryOutboxRelay {
 
             recovery.markFailed(error);
 
+
             log.error("Recovery publication stopped: " + "recoveryId={}, attempts={}, failureType={}", recovery.getRecoveryId(), attempts, failureType, exception);
 
             return;

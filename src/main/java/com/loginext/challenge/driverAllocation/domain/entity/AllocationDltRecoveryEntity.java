@@ -1,6 +1,7 @@
 package com.loginext.challenge.driverAllocation.domain.entity;
 
 import com.loginext.challenge.driverAllocation.utils.DltRecoveryStatus;
+import com.loginext.challenge.driverAllocation.utils.RecoveryFailureStage;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -78,6 +79,10 @@ public class AllocationDltRecoveryEntity {
     @Column(name = "notification_id")
     private UUID notificationId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "failure_stage", length = 40)
+    private RecoveryFailureStage failureStage;
+
 
 
     public void markPublished() {
@@ -111,15 +116,23 @@ public class AllocationDltRecoveryEntity {
         this.nextRetryAt = retryAt;
     }
 
-    public void markFailed(String error) {
+    public void markFailed(
+            RecoveryFailureStage failureStage,
+            String error) {
 
-        if (status != DltRecoveryStatus.PENDING) {
-            throw new IllegalStateException(
-                    "Recovery is not pending"
+        if (status == DltRecoveryStatus.RECOVERED) {
+            return;
+        }
+
+        if (failureStage == null) {
+
+            throw new IllegalArgumentException(
+                    "Failure stage is required"
             );
         }
 
         this.status = DltRecoveryStatus.FAILED;
+        this.failureStage = failureStage;
         this.lastError = error;
     }
 

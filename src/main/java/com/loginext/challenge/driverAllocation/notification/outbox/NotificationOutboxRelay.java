@@ -89,6 +89,11 @@ public class NotificationOutboxRelay {
 
             notification.markFailed(error);
 
+            notificationRecoveryService.failRecoveries(
+                    notification,
+                    error
+            );
+
             log.error("Notification submission stopped: " + "notificationId={}, attempts={}, failureType={}", notification.getNotificationId(), attempts, failureType, exception);
 
             return;
