@@ -4,13 +4,16 @@ import com.loginext.challenge.driverAllocation.dto.DltReplayRequest;
 import com.loginext.challenge.driverAllocation.kafka.recovery.DltReplayService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
 
 import java.util.Map;
 
+@RestController
+@Profile("local")
 @RequiredArgsConstructor
 @ConditionalOnProperty(
         prefix = "allocation.kafka",
@@ -23,13 +26,17 @@ public class DltReplayController {
 
     private final DltReplayService replayService;
 
-    public Map<String,Object>replay(@Valid @RequestBody
+    @PostMapping("/replay")
+    public ResponseEntity<Map<String, Object>> replay(@Valid @RequestBody
                                     DltReplayRequest request){
 
-        return replayService.replay(
+        var response = replayService.replay(
                 request.partition(),
                 request.offset()
         );
+
+        return ResponseEntity.accepted()
+                .body(response);
     }
 
 

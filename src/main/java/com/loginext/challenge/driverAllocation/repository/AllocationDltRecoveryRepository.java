@@ -55,13 +55,16 @@ public interface AllocationDltRecoveryRepository extends JpaRepository<Allocatio
     );
 
     @Query(value = """
-            SELECT *
-            FROM allocation_dlt_recovery
-            WHERE status = 'PENDING'
-            ORDER BY requested_at, recovery_id
-            LIMIT :batchSize
-            FOR UPDATE SKIP LOCKED
-            """, nativeQuery = true)
+        SELECT *
+        FROM allocation_dlt_recovery
+        WHERE status = 'PENDING'
+          AND next_retry_at <= CURRENT_TIMESTAMP
+        ORDER BY next_retry_at,
+                 requested_at,
+                 recovery_id
+        LIMIT :batchSize
+        FOR UPDATE SKIP LOCKED
+        """, nativeQuery = true)
     List<AllocationDltRecoveryEntity> findPendingForUpdate(
             @Param("batchSize") int batchSize
     );
