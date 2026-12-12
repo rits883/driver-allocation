@@ -19,33 +19,26 @@ public interface AllocationNotificationOutboxRepository extends JpaRepository<Al
     @Modifying
     @Transactional(propagation = Propagation.MANDATORY)
     @Query(value = """
-        INSERT INTO allocation_notification_outbox (
-            notification_id,
-            event_id,
-            order_reference,
-            channel,
-            idempotency_key,
-            payload
-        )
-        VALUES (
-            :notificationId,
-            :eventId,
-            :orderReference,
-            :channel,
-            :idempotencyKey,
-            :payload
-        )
-        ON CONFLICT (event_id, channel)
-        DO NOTHING
-        """, nativeQuery = true)
-    int insertIfAbsent(
-            @Param("notificationId") UUID notificationId,
-            @Param("eventId") UUID eventId,
-            @Param("orderReference") String orderReference,
-            @Param("channel") String channel,
-            @Param("idempotencyKey") String idempotencyKey,
-            @Param("payload") String payload
-    );
+            INSERT INTO allocation_notification_outbox (
+                notification_id,
+                event_id,
+                order_reference,
+                channel,
+                idempotency_key,
+                payload
+            )
+            VALUES (
+                :notificationId,
+                :eventId,
+                :orderReference,
+                :channel,
+                :idempotencyKey,
+                :payload
+            )
+            ON CONFLICT (event_id, channel)
+            DO NOTHING
+            """, nativeQuery = true)
+    int insertIfAbsent(@Param("notificationId") UUID notificationId, @Param("eventId") UUID eventId, @Param("orderReference") String orderReference, @Param("channel") String channel, @Param("idempotencyKey") String idempotencyKey, @Param("payload") String payload);
 
     @Query(value = """
             SELECT *
@@ -64,17 +57,21 @@ public interface AllocationNotificationOutboxRepository extends JpaRepository<Al
     Optional<AllocationNotificationOutboxEntity> findByEventIdAndChannel(UUID eventId, String channel);
 
 
-    @Lock(
-            LockModeType.PESSIMISTIC_WRITE)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-        SELECT n
-        FROM AllocationNotificationOutboxEntity n
-        WHERE n.eventId = :eventId
-          AND n.channel = :channel
-        """)
-    Optional<AllocationNotificationOutboxEntity>
-    findByEventIdAndChannelForUpdate(
-            @Param("eventId") UUID eventId,
-            @Param("channel") String channel
-    );
+            SELECT n
+            FROM AllocationNotificationOutboxEntity n
+            WHERE n.eventId = :eventId
+              AND n.channel = :channel
+            """)
+    Optional<AllocationNotificationOutboxEntity> findByEventIdAndChannelForUpdate(@Param("eventId") UUID eventId, @Param("channel") String channel);
+
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT n
+            FROM AllocationNotificationOutboxEntity n
+            WHERE n.notificationId = :notificationId
+            """)
+    Optional<AllocationNotificationOutboxEntity> findByIdForUpdate(@Param("notificationId") UUID notificationId);
 }

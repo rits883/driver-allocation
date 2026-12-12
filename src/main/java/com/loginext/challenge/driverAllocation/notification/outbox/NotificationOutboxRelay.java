@@ -78,7 +78,7 @@ public class NotificationOutboxRelay {
 
         String error = failureType + ": " + exception.getMessage();
 
-        int attempts = notification.getDeliveryAttempts();
+        int attempts = notification.getCycleAttempts();
 
         if (failureType == PublicationFailureType.UNKNOWN) {
 
@@ -87,22 +87,18 @@ public class NotificationOutboxRelay {
 
         if (failureType == PublicationFailureType.NON_RETRIABLE || retryPolicy.isExhausted(attempts)) {
 
-            notification.markFailed(error);
+            notification.markFailed(failureType, error);
 
-            notificationRecoveryService.failRecoveries(
-                    notification,
-                    error
-            );
+            notificationRecoveryService.failRecoveries(notification, error);
 
-            log.error("Notification submission stopped: " + "notificationId={}, attempts={}, failureType={}", notification.getNotificationId(), attempts, failureType, exception);
+            log.error("Notification submission stopped: " + "notificationId={}, cycleAttempts={}, " + "totalAttempts={}, failureType={}", notification.getNotificationId(), attempts, notification.getDeliveryAttempts(), failureType, exception);
 
             return;
         }
 
         Instant nextRetryAt = Instant.now().plus(retryPolicy.calculateBackoff(attempts));
 
-        notification.scheduleRetry(error, nextRetryAt);
+        notification.scheduleRetry(failureType, error, nextRetryAt);
 
-        log.warn("Notification retry scheduled: " + "notificationId={}, attempts={}, nextRetryAt={}", notification.getNotificationId(), attempts, nextRetryAt);
     }
 }

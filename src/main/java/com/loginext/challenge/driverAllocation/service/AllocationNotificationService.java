@@ -48,6 +48,7 @@ public class AllocationNotificationService {
 
             String idempotencyKey = CONSUMER_NAME + ":" + event.eventId() + ":" + CHANNEL;
 
+
             notificationOutboxRepository.insertIfAbsent(UUID.randomUUID(), event.eventId(), event.orderReference(), CHANNEL, idempotencyKey, payload);
         }
 

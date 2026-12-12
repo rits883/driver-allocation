@@ -70,4 +70,5 @@ allocation:
   notification:
       enabled: ${ALLOCATION_NOTIFICATION_ENABLED:false}
       poll-ms: 1000
+      max-manual-retries: 3
 

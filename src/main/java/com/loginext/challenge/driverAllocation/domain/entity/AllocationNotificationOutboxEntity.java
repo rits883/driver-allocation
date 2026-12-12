@@ -2,6 +2,7 @@ package com.loginext.challenge.driverAllocation.domain.entity;
 
 
 import com.loginext.challenge.driverAllocation.utils.NotificationStatus;
+import com.loginext.challenge.driverAllocation.utils.PublicationFailureType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -57,38 +58,65 @@ public class AllocationNotificationOutboxEntity {
     private String lastError;
 
 
+    @Column(name = "cycle_attempts", nullable = false)
+    private int cycleAttempts;
+
+    @Column(name = "manual_retry_count", nullable = false)
+    private int manualRetryCount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "last_failure_type", length = 30)
+    private PublicationFailureType lastFailureType;
+
     public void incrementDeliveryAttempts() {
 
         validatePending();
 
         this.deliveryAttempts++;
+        this.cycleAttempts++;
     }
 
     public void markSubmitted(String providerMessageId) {
 
         validatePending();
 
+        if (providerMessageId == null || providerMessageId.isBlank()) {
+
+            throw new IllegalArgumentException("Provider message ID is required");
+        }
+
         this.status = NotificationStatus.SUBMITTED;
         this.providerMessageId = providerMessageId;
         this.submittedAt = Instant.now();
+
+        this.lastFailureType = null;
         this.lastError = null;
     }
 
-    public void scheduleRetry(
-            String error,
-            Instant retryAt) {
+    public void scheduleRetry(PublicationFailureType failureType, String error, Instant retryAt) {
 
         validatePending();
 
+        if (failureType == null || retryAt == null) {
+
+            throw new IllegalArgumentException("Failure type and retry time are required");
+        }
+
+        this.lastFailureType = failureType;
         this.lastError = error;
         this.nextRetryAt = retryAt;
     }
 
-    public void markFailed(String error) {
+    public void markFailed(PublicationFailureType failureType, String error) {
 
         validatePending();
 
+        if (failureType == null) {
+            throw new IllegalArgumentException("Failure type is required");
+        }
+
         this.status = NotificationStatus.FAILED;
+        this.lastFailureType = failureType;
         this.lastError = error;
     }
 
@@ -96,9 +124,26 @@ public class AllocationNotificationOutboxEntity {
 
         if (status != NotificationStatus.PENDING) {
 
-            throw new IllegalStateException(
-                    "Notification is not pending"
-            );
+            throw new IllegalStateException("Notification is not pending");
         }
+    }
+
+    public void requestManualRetry() {
+
+        if (status != NotificationStatus.FAILED) {
+
+            throw new IllegalStateException("Only failed notifications can be retried");
+        }
+
+        this.status = NotificationStatus.PENDING;
+
+        this.cycleAttempts = 0;
+
+        this.manualRetryCount++;
+
+        this.nextRetryAt = Instant.now();
+
+        this.lastFailureType = null;
+        this.lastError = null;
     }
 }
