@@ -1,7 +1,7 @@
 package com.loginext.challenge.driverAllocation.kafka.recovery;
 
 import com.loginext.challenge.driverAllocation.repository.AllocationDltRecoveryRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

@@ -5,6 +5,7 @@ import com.loginext.challenge.driverAllocation.kafka.config.AllocationKafkaConfi
 import com.loginext.challenge.driverAllocation.kafka.config.AllocationKafkaHeaders;
 import com.loginext.challenge.driverAllocation.kafka.events.AllocationEventCodec;
 import com.loginext.challenge.driverAllocation.kafka.events.AllocationOutcomeEvent;
+import com.loginext.challenge.driverAllocation.kafka.recovery.DltRecoveryCompletionService;
 import com.loginext.challenge.driverAllocation.service.AllocationNotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,78 +23,55 @@ import java.util.UUID;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(
-        prefix = "allocation.kafka",
-        name = "enabled",
-        havingValue = "true"
-)
+@ConditionalOnProperty(prefix = "allocation.kafka", name = "enabled", havingValue = "true")
 public class AllocationNotificationConsumer {
 
 
-    private  final AllocationEventCodec codec;
+    private final AllocationEventCodec codec;
 
-    private  final AllocationNotificationService notificationService;
+    private final AllocationNotificationService notificationService;
+
+    private final DltRecoveryCompletionService recoveryCompletionService;
 
 
-    @RetryableTopic(
-            attempts = "4",
-            backOff = @BackOff(delay = 5000,
-                    multiplier = 2,
-                    maxDelay = 20000),
-            kafkaTemplate = "kafkaTemplate",
-            retryTopicSuffix = ".notification.retry",
-            dltTopicSuffix = ".notification.DLT",
-            autoCreateTopics = "true",
-            numPartitions = "${allocation.kafka.partitions:3}",
-            replicationFactor = "${allocation.kafka.replication-factor:1}",
-            exclude = InvalidAllocationEventException.class,
-            autoStartDltHandler = "false"
-    )
-    @KafkaListener(
-            topics = AllocationKafkaConfig.ALLOCATION_TOPIC,
-            groupId = AllocationNotificationService.CONSUMER_NAME,
-            containerFactory = "kafkaListenerContainerFactory"
-    )
-    public void consume(ConsumerRecord<String, String> record){
-        log.info(
-                "Notification received: topic={}, key={}, " +
-                        "partition={}, offset={}",
-                record.topic(),
-                record.key(),
-                record.partition(),
-                record.offset()
-        );
+    @RetryableTopic(attempts = "4", backOff = @BackOff(delay = 5000, multiplier = 2, maxDelay = 20000), kafkaTemplate = "kafkaTemplate", retryTopicSuffix = ".notification.retry", dltTopicSuffix = ".notification.DLT", autoCreateTopics = "true", numPartitions = "${allocation.kafka.partitions:3}", replicationFactor = "${allocation.kafka.replication-factor:1}", exclude = InvalidAllocationEventException.class, autoStartDltHandler = "false")
+    @KafkaListener(topics = AllocationKafkaConfig.ALLOCATION_TOPIC, groupId = AllocationNotificationService.CONSUMER_NAME, containerFactory = "kafkaListenerContainerFactory")
+    public void consume(ConsumerRecord<String, String> record) {
 
-        var header = record.headers().lastHeader(
-                AllocationKafkaHeaders.RECOVERY_ID
-        );
+        log.info("Notification received: topic={}, key={}, " + "partition={}, offset={}", record.topic(), record.key(), record.partition(), record.offset());
 
-        AllocationOutcomeEvent event =
-                codec.decode(record.key(), record.value());
+        AllocationOutcomeEvent event = codec.decode(record.key(), record.value());
+
+        Optional<UUID> recoveryId = extractRecoveryId(record);
 
         notificationService.process(event);
 
+        recoveryId.ifPresent(id -> recoveryCompletionService.markRecovered(id, event.eventId()));
     }
 
-    private Optional<UUID> extractRecoveryId(
-            ConsumerRecord<String, String> record) {
+    private Optional<UUID> extractRecoveryId(ConsumerRecord<String, String> record) {
 
-        var header = record.headers().lastHeader(
-                AllocationKafkaHeaders.RECOVERY_ID
-        );
+        var header = record.headers().lastHeader(AllocationKafkaHeaders.RECOVERY_ID);
 
         if (header == null) {
             return Optional.empty();
         }
 
-        String value = new String(
-                header.value(),
-                StandardCharsets.UTF_8
-        );
+        if (header.value() == null) {
+            throw new InvalidAllocationEventException("Recovery ID header contains no value", null);
+        }
 
-        return Optional.of(UUID.fromString(value));
+        try {
+
+            String value = new String(header.value(), StandardCharsets.UTF_8);
+
+            return Optional.of(UUID.fromString(value));
+
+        } catch (IllegalArgumentException ex) {
+
+            throw new InvalidAllocationEventException("Invalid recovery ID header", ex);
+        }
     }
-
 
 
 }
