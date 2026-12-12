@@ -6,6 +6,7 @@ import com.loginext.challenge.driverAllocation.notification.exception.Notificati
 import com.loginext.challenge.driverAllocation.notification.provider.NotificationProvider;
 import com.loginext.challenge.driverAllocation.notification.provider.NotificationRequest;
 import com.loginext.challenge.driverAllocation.notification.provider.NotificationResult;
+import com.loginext.challenge.driverAllocation.notification.recovery.NotificationRecoveryService;
 import com.loginext.challenge.driverAllocation.repository.AllocationNotificationOutboxRepository;
 import com.loginext.challenge.driverAllocation.utils.PublicationFailureType;
 
@@ -22,32 +23,23 @@ import java.time.Instant;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(
-        prefix = "allocation.notification",
-        name = "enabled",
-        havingValue = "true"
-)
+@ConditionalOnProperty(prefix = "allocation.notification", name = "enabled", havingValue = "true")
 public class NotificationOutboxRelay {
 
-    private final AllocationNotificationOutboxRepository
-            repository;
+    private final AllocationNotificationOutboxRepository repository;
 
-    private final NotificationProvider
-            notificationProvider;
+    private final NotificationProvider notificationProvider;
 
-    private final RecoveryRetryPolicy
-            retryPolicy;
+    private final RecoveryRetryPolicy retryPolicy;
+
+    private final NotificationRecoveryService notificationRecoveryService;
 
 
-    @Scheduled(
-            fixedDelayString =
-                    "${allocation.notification.poll-ms:1000}"
-    )
+    @Scheduled(fixedDelayString = "${allocation.notification.poll-ms:1000}")
     @Transactional
     public void publishPendingNotifications() {
 
-        var notifications =
-                repository.findPendingForUpdate(1);
+        var notifications = repository.findPendingForUpdate(1);
 
         if (notifications.isEmpty()) {
             return;
@@ -57,15 +49,7 @@ public class NotificationOutboxRelay {
 
         notification.incrementDeliveryAttempts();
 
-        NotificationRequest request =
-                new NotificationRequest(
-                        notification.getNotificationId(),
-                        notification.getEventId(),
-                        notification.getOrderReference(),
-                        notification.getChannel(),
-                        notification.getIdempotencyKey(),
-                        notification.getPayload()
-                );
+        NotificationRequest request = new NotificationRequest(notification.getNotificationId(), notification.getEventId(), notification.getOrderReference(), notification.getChannel(), notification.getIdempotencyKey(), notification.getPayload());
 
         NotificationResult result;
 
@@ -80,74 +64,40 @@ public class NotificationOutboxRelay {
             return;
         }
 
-        notification.markSubmitted(
-                result.providerMessageId()
-        );
+        notification.markSubmitted(result.providerMessageId());
 
-        log.info(
-                "Notification submitted: notificationId={}, " +
-                        "eventId={}, providerMessageId={}",
-                notification.getNotificationId(),
-                notification.getEventId(),
-                result.providerMessageId()
-        );
+        notificationRecoveryService.completeRecoveries(notification);
+
+        log.info("Notification submitted: notificationId={}, " + "eventId={}, providerMessageId={}", notification.getNotificationId(), notification.getEventId(), result.providerMessageId());
     }
 
 
-    private void handleFailure(
-            AllocationNotificationOutboxEntity notification,
-            NotificationProviderException exception) {
+    private void handleFailure(AllocationNotificationOutboxEntity notification, NotificationProviderException exception) {
 
-        PublicationFailureType failureType =
-                exception.getFailureType();
+        PublicationFailureType failureType = exception.getFailureType();
 
-        String error =
-                failureType + ": " + exception.getMessage();
+        String error = failureType + ": " + exception.getMessage();
 
-        int attempts =
-                notification.getDeliveryAttempts();
+        int attempts = notification.getDeliveryAttempts();
 
         if (failureType == PublicationFailureType.UNKNOWN) {
 
-            throw new IllegalStateException(
-                    "Unclassified notification failure",
-                    exception
-            );
+            throw new IllegalStateException("Unclassified notification failure", exception);
         }
 
-        if (failureType == PublicationFailureType.NON_RETRIABLE
-                || retryPolicy.isExhausted(attempts)) {
+        if (failureType == PublicationFailureType.NON_RETRIABLE || retryPolicy.isExhausted(attempts)) {
 
             notification.markFailed(error);
 
-            log.error(
-                    "Notification submission stopped: " +
-                            "notificationId={}, attempts={}, failureType={}",
-                    notification.getNotificationId(),
-                    attempts,
-                    failureType,
-                    exception
-            );
+            log.error("Notification submission stopped: " + "notificationId={}, attempts={}, failureType={}", notification.getNotificationId(), attempts, failureType, exception);
 
             return;
         }
 
-        Instant nextRetryAt =
-                Instant.now().plus(
-                        retryPolicy.calculateBackoff(attempts)
-                );
+        Instant nextRetryAt = Instant.now().plus(retryPolicy.calculateBackoff(attempts));
 
-        notification.scheduleRetry(
-                error,
-                nextRetryAt
-        );
+        notification.scheduleRetry(error, nextRetryAt);
 
-        log.warn(
-                "Notification retry scheduled: " +
-                        "notificationId={}, attempts={}, nextRetryAt={}",
-                notification.getNotificationId(),
-                attempts,
-                nextRetryAt
-        );
+        log.warn("Notification retry scheduled: " + "notificationId={}, attempts={}, nextRetryAt={}", notification.getNotificationId(), attempts, nextRetryAt);
     }
 }

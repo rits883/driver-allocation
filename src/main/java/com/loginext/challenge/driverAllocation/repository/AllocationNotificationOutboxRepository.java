@@ -1,7 +1,9 @@
 package com.loginext.challenge.driverAllocation.repository;
 
 import com.loginext.challenge.driverAllocation.domain.entity.AllocationNotificationOutboxEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -60,4 +62,19 @@ public interface AllocationNotificationOutboxRepository extends JpaRepository<Al
 
 
     Optional<AllocationNotificationOutboxEntity> findByEventIdAndChannel(UUID eventId, String channel);
+
+
+    @Lock(
+            LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT n
+        FROM AllocationNotificationOutboxEntity n
+        WHERE n.eventId = :eventId
+          AND n.channel = :channel
+        """)
+    Optional<AllocationNotificationOutboxEntity>
+    findByEventIdAndChannelForUpdate(
+            @Param("eventId") UUID eventId,
+            @Param("channel") String channel
+    );
 }

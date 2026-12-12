@@ -75,6 +75,9 @@ public class AllocationDltRecoveryEntity {
     )
     private Instant nextRetryAt;
 
+    @Column(name = "notification_id")
+    private UUID notificationId;
+
 
 
     public void markPublished() {
@@ -140,6 +143,26 @@ public class AllocationDltRecoveryEntity {
         this.lastError = null;
     }
 
+
+    public void associateNotification(UUID notificationId) {
+
+        if (notificationId == null) {
+
+            throw new IllegalArgumentException(
+                    "Notification ID cannot be null"
+            );
+        }
+
+        if (this.notificationId != null
+                && !this.notificationId.equals(notificationId)) {
+
+            throw new IllegalStateException(
+                    "Recovery already associated with another notification"
+            );
+        }
+
+        this.notificationId = notificationId;
+    }
 
 
 }

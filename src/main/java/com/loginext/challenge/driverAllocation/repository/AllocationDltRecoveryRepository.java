@@ -82,4 +82,15 @@ public interface AllocationDltRecoveryRepository extends JpaRepository<Allocatio
             @Param("recoveryId") UUID recoveryId
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT r
+        FROM AllocationDltRecoveryEntity r
+        WHERE r.notificationId = :notificationId
+        ORDER BY r.recoveryId
+        """)
+    List<AllocationDltRecoveryEntity>
+    findByNotificationIdForUpdate(
+            @Param("notificationId") UUID notificationId
+    );
 }

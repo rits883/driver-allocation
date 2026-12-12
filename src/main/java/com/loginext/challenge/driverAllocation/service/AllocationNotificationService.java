@@ -1,6 +1,8 @@
 package com.loginext.challenge.driverAllocation.service;
 
 import com.loginext.challenge.driverAllocation.kafka.events.AllocationOutcomeEvent;
+import com.loginext.challenge.driverAllocation.kafka.recovery.DltRecoveryCompletionService;
+import com.loginext.challenge.driverAllocation.notification.recovery.NotificationRecoveryService;
 import com.loginext.challenge.driverAllocation.repository.AllocationInboxRepository;
 import com.loginext.challenge.driverAllocation.repository.AllocationNotificationOutboxRepository;
 
@@ -10,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -25,39 +28,35 @@ public class AllocationNotificationService {
 
     private final AllocationNotificationOutboxRepository notificationOutboxRepository;
 
+    private final NotificationRecoveryService notificationRecoveryService;
+
+    private final DltRecoveryCompletionService recoveryCompletionService;
 
     @Transactional
-    public void process(AllocationOutcomeEvent event, String payload) {
+    public void process(AllocationOutcomeEvent event, String payload, Optional<UUID> recoveryId) {
 
         int inboxInserted = inboxRepository.insertIfAbsent(CONSUMER_NAME, event.eventId());
 
-        if (inboxInserted == 0) {
-
-            log.info("Duplicate notification event ignored: " + "eventId={}", event.eventId());
-
-            return;
-        }
-
         if (!"DRIVER_ALLOCATED".equals(event.eventType())) {
 
-            log.info("Notification not required: order={}", event.orderReference());
+            recoveryId.ifPresent(id -> recoveryCompletionService.markRecovered(id, event.eventId()));
 
             return;
         }
 
-        String idempotencyKey = CONSUMER_NAME + ":" + event.eventId() + ":" + CHANNEL;
+        if (inboxInserted == 1) {
 
-        UUID notificationId = UUID.randomUUID();
+            String idempotencyKey = CONSUMER_NAME + ":" + event.eventId() + ":" + CHANNEL;
 
-        int inserted = notificationOutboxRepository.insertIfAbsent(notificationId, event.eventId(), event.orderReference(), CHANNEL, idempotencyKey, payload);
+            notificationOutboxRepository.insertIfAbsent(UUID.randomUUID(), event.eventId(), event.orderReference(), CHANNEL, idempotencyKey, payload);
+        }
 
-        if (inserted == 0) {
-
-            log.info("Notification already registered: " + "eventId={}, channel={}", event.eventId(), CHANNEL);
-
+        if (recoveryId.isEmpty()) {
             return;
         }
 
-        log.info("Notification registered: " + "notificationId={}, eventId={}, channel={}", notificationId, event.eventId(), CHANNEL);
+        var notification = notificationOutboxRepository.findByEventIdAndChannelForUpdate(event.eventId(), CHANNEL).orElseThrow(() -> new IllegalStateException("Notification task not found: " + event.eventId()));
+
+        notificationRecoveryService.associate(recoveryId.get(), notification);
     }
 }

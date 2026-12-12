@@ -31,7 +31,6 @@ public class AllocationNotificationConsumer {
 
     private final AllocationNotificationService notificationService;
 
-    private final DltRecoveryCompletionService recoveryCompletionService;
 
 
     @RetryableTopic(attempts = "4", backOff = @BackOff(delay = 5000, multiplier = 2, maxDelay = 20000), kafkaTemplate = "kafkaTemplate", retryTopicSuffix = ".notification.retry", dltTopicSuffix = ".notification.DLT", autoCreateTopics = "true", numPartitions = "${allocation.kafka.partitions:3}", replicationFactor = "${allocation.kafka.replication-factor:1}", exclude = InvalidAllocationEventException.class, autoStartDltHandler = "false")
@@ -44,9 +43,7 @@ public class AllocationNotificationConsumer {
 
         Optional<UUID> recoveryId = extractRecoveryId(record);
 
-        notificationService.process(event, record.value());
-
-        recoveryId.ifPresent(id -> recoveryCompletionService.markRecovered(id, event.eventId()));
+        notificationService.process(event, record.value(), recoveryId);
     }
 
     private Optional<UUID> extractRecoveryId(ConsumerRecord<String, String> record) {
