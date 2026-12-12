@@ -17,6 +17,10 @@ public class FailedEventMonitoringService {
 
     private final DltRecoveryFailureService recoveryFailureService;
 
+    private final AllocationOperationalMetrics metrics;
+
+    private final CommittedMetricRecorder metricRecorder;
+
     @Transactional
     public void register(FailedEventRecord record) {
 
@@ -55,6 +59,12 @@ public class FailedEventMonitoringService {
                 record.dltTopic(),
                 record.dltPartition(),
                 record.dltOffset()
+        );
+
+        metricRecorder.afterCommit(
+                () -> metrics.failedEventRegistered(
+                        record.consumerName()
+                )
         );
     }
 }
