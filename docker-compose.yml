@@ -1,4 +1,19 @@
 services:
+
+  redis:
+    image: redis:8-alpine
+    container_name: driver-allocation-redis
+
+    ports:
+      - "127.0.0.1:6379:6379"
+
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+
   kafka:
     image: apache/kafka:4.4.0
     container_name: kafka-learning
